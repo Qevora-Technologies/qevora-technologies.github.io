@@ -9,19 +9,17 @@ import Team from '@/components/sections/Team.astro';
 import FAQ from '@/components/sections/FAQ.astro';
 import Contact from '@/components/sections/Contact.astro';
 import Footer from '@/components/sections/Footer.astro';
-import { getImage } from 'astro:assets';
 import { site } from '@/data/site';
-import posterDesktop from '@/assets/hero/hero-poster-desktop.png';
-import posterMobile from '@/assets/hero/hero-poster-mobile.png';
 
-// Still of the 3D scene: shown at once, and the only thing shown without a GPU / for reduced motion.
-const [posterD, posterM] = await Promise.all([
-  getImage({ src: posterDesktop, width: 1600, format: 'webp', quality: 72 }),
-  getImage({ src: posterMobile, width: 720, format: 'webp', quality: 72 }),
-]);
+// Stills of the particle logo (see scripts/hero-posters.mjs): shown at once, and the only thing
+// shown without a GPU / for reduced motion. Pre-encoded AVIF (≈20 KB on phones) + WebP fallback.
+const poster = { m: '/hero/poster-mobile', d: '/hero/poster-desktop' };
 ---
 
 <Base>
+  <!-- The hero still is the largest thing on first paint: fetch it straight away. -->
+  <link slot="head" rel="preload" as="image" type="image/avif" href={`${poster.m}.avif`} media="(max-width: 767px)" fetchpriority="high" />
+  <link slot="head" rel="preload" as="image" type="image/avif" href={`${poster.d}.avif`} media="(min-width: 768px)" fetchpriority="high" />
   <Navbar />
   <main id="top">
     <section data-hero class="relative overflow-hidden bg-bg px-4 pt-32 text-center sm:pt-40">
@@ -38,13 +36,14 @@ const [posterD, posterM] = await Promise.all([
       </div>
       <div class="hero-scene relative mx-auto -mt-2 h-[34vh] min-h-[260px] max-w-7xl sm:h-[50vh]">
         <picture id="hero-poster" class="absolute inset-0 transition-opacity duration-700">
-          <source media="(max-width: 767px)" srcset={posterM.src} type="image/webp" />
+          <source media="(max-width: 767px)" srcset={`${poster.m}.avif`} type="image/avif" />
+          <source media="(max-width: 767px)" srcset={`${poster.m}.webp`} type="image/webp" />
+          <source srcset={`${poster.d}.avif`} type="image/avif" />
           <img
-            src={posterD.src}
+            src={`${poster.d}.webp`}
             alt="The QevoraTech logo, made of particles"
             class="size-full object-contain"
             fetchpriority="high"
-            decoding="async"
           />
         </picture>
         <div id="hero-3d" class="relative size-full"></div>

@@ -165,5 +165,15 @@ import { faq } from '@/data/faq';
 
 <script>
   import { mountFolderFaq } from '@/scripts/folder-faq';
-  document.querySelectorAll<HTMLElement>('[data-faq]').forEach((s) => mountFolderFaq(s));
+  // Set the folder up only when the FAQ is about a screen away — no layout work during page load.
+  const near = new IntersectionObserver(
+    (entries) =>
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        near.unobserve(e.target);
+        mountFolderFaq(e.target as HTMLElement);
+      }),
+    { rootMargin: '100% 0px' },
+  );
+  document.querySelectorAll<HTMLElement>('[data-faq]').forEach((s) => near.observe(s));
 </script>
