@@ -1,0 +1,31 @@
+---
+/**
+ * Decorative looping video band behind a section's header (Higgsfield clips).
+ * Without `mp4` it renders a soft gradient placeholder — the shipped state until clips arrive.
+ * Playback rules live in `src/scripts/video-accent.ts` (on-screen only, never on phones /
+ * Save-Data / reduced motion — the poster stays). A scrim keeps text over it readable.
+ * The parent section needs `relative isolate` (and its content `relative`).
+ */
+interface Props { mp4?: string; webm?: string; poster?: string; class?: string }
+const { mp4, webm, poster, class: className } = Astro.props;
+---
+
+<div aria-hidden="true" class:list={['pointer-events-none absolute inset-x-0 top-0 -z-10 h-[28rem] overflow-hidden', className]}>
+  {
+    mp4 ? (
+      <video data-accent muted loop playsinline preload="none" poster={poster} class="size-full object-cover opacity-70">
+        {webm && <source src={webm} type="video/webm" />}
+        <source src={mp4} type="video/mp4" />
+      </video>
+    ) : (
+      <div class="size-full bg-[radial-gradient(60%_80%_at_75%_0%,var(--color-border),transparent_70%),radial-gradient(50%_70%_at_10%_10%,var(--color-bg),transparent_70%)]" />
+    )
+  }
+  <!-- Scrim: washes the clip towards the section background so text stays ≥ 4.5:1 -->
+  <div class="absolute inset-0 bg-gradient-to-b from-surface/50 via-surface/60 to-surface"></div>
+</div>
+
+<script>
+  import { initVideoAccents } from '@/scripts/video-accent';
+  initVideoAccents();
+</script>

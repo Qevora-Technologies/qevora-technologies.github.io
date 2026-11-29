@@ -1,13 +1,15 @@
 ---
 import { Brain, Cloud, Code2, PenTool, ShieldCheck, ShoppingCart, Smartphone } from 'lucide-react';
 import SectionHeading from '@/components/SectionHeading.astro';
+import VideoAccent from '@/components/VideoAccent.astro';
 import { services } from '@/data/services';
 
 const icons = { brain: Brain, code: Code2, smartphone: Smartphone, cloud: Cloud, shield: ShieldCheck, pen: PenTool, cart: ShoppingCart };
 ---
 
-<section id="services" class="bg-surface px-4 py-24 sm:px-6 lg:py-32">
-  <div class="mx-auto max-w-6xl">
+<section id="services" class="relative isolate overflow-hidden bg-surface px-4 py-24 sm:px-6 lg:py-32">
+  <VideoAccent />
+  <div class="relative mx-auto max-w-6xl">
     <SectionHeading
       eyebrow="Services"
       title="Everything your startup needs to ship"
