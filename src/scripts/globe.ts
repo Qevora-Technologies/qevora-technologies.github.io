@@ -19,6 +19,15 @@ const FRICTION = 0.92; // per 60fps frame, for drag inertia
 const DRAG_RAD_PER_PX = 0.006;
 const POP_SCALE = 0.35;
 
+/** Pointer position relative to a box, as -1..1 on each axis (clamped; +y down). */
+export function followTarget(clientX: number, clientY: number, r: { left: number; top: number; width: number; height: number }) {
+  const clamp = (v: number) => Math.max(-1, Math.min(1, v));
+  return {
+    x: clamp(((clientX - r.left) / r.width) * 2 - 1) || 0,
+    y: clamp(((clientY - r.top) / r.height) * 2 - 1) || 0,
+  };
+}
+
 export function mountGlobe(root: HTMLElement): () => void {
   const reduced = prefersReducedMotion();
   const scope = root.closest('section') ?? document;
@@ -34,6 +43,7 @@ export function mountGlobe(root: HTMLElement): () => void {
   let velocity = 0; // rad/s from drag
   let dragging: { id: number; x: number; t: number; moved: number } | null = null;
   let hovered: HTMLElement | null = null;
+  let pointerFocus = false; // focus caused by a mouse/touch press — don't treat it as keyboard focus
   let filter: string | null = null;
   let running = false;
 
@@ -104,28 +114,34 @@ export function mountGlobe(root: HTMLElement): () => void {
   };
   const onLeave = () => {
     targetX = targetY = 0;
-    if (hovered && document.activeElement !== hovered) {
+    if (hovered && (pointerFocus || document.activeElement !== hovered)) {
       hovered = null;
       sync();
     }
   };
   const onFocusIn = (e: FocusEvent) => {
+    if (pointerFocus) return; // a press focuses the item too; only keyboard focus pops it
     hovered = itemFrom(e);
     sync();
   };
+  const onKeyDown = () => (pointerFocus = false);
   const onFocusOut = () => {
     hovered = null;
     sync();
   };
   const onDown = (e: PointerEvent) => {
+    pointerFocus = true;
     dragging = { id: e.pointerId, x: e.clientX, t: e.timeStamp, moved: 0 };
     velocity = 0;
   };
   const onMove = (e: PointerEvent) => {
-    const r = root.getBoundingClientRect();
-    if (r.width) {
-      targetY = (((e.clientX - r.left) / r.width) * 2 - 1) * FOLLOW_Y;
-      targetX = (((e.clientY - r.top) / r.height) * 2 - 1) * FOLLOW_X;
+    if (!running && !dragging) return; // off-screen (or reduced motion): nothing to follow
+    if (running && e.pointerType === 'mouse' && !dragging) {
+      const r = root.getBoundingClientRect();
+      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      const t = inside ? followTarget(e.clientX, e.clientY, r) : { x: 0, y: 0 }; // only near the globe
+      targetY = t.x * FOLLOW_Y;
+      targetX = t.y * FOLLOW_X;
     }
     if (!dragging || e.pointerId !== dragging.id) return;
     const dx = e.clientX - dragging.x;
@@ -141,7 +157,11 @@ export function mountGlobe(root: HTMLElement): () => void {
     if (!dragging || e.pointerId !== dragging.id) return;
     const wasTap = dragging.moved < 6;
     dragging = null;
-    if (wasTap && e.pointerType !== 'mouse') {
+    if (e.pointerType === 'mouse') {
+      // Hover follows whatever is under the mouse now (not the item the drag started on).
+      hovered = root.contains(e.target as Node) ? itemFrom(e) : null;
+      sync();
+    } else if (wasTap) {
       const item = itemFrom(e);
       hovered = item && item !== hovered ? item : null; // tap toggles
       sync();
@@ -157,6 +177,7 @@ export function mountGlobe(root: HTMLElement): () => void {
   root.addEventListener('focusin', onFocusIn);
   root.addEventListener('focusout', onFocusOut);
   root.addEventListener('pointerdown', onDown);
+  document.addEventListener('keydown', onKeyDown);
   window.addEventListener('pointermove', onMove, { passive: true });
   window.addEventListener('pointerup', onUp);
   window.addEventListener('pointercancel', onCancel);
@@ -168,6 +189,7 @@ export function mountGlobe(root: HTMLElement): () => void {
       ? new IntersectionObserver(([e]) => (e.isIntersecting ? start() : stop()))
       : null;
   io?.observe(root);
+  root.dataset.live = 'true'; // switches CSS from the no-JS list to sphere positioning
   layout();
   sync();
 
@@ -181,6 +203,8 @@ export function mountGlobe(root: HTMLElement): () => void {
     root.removeEventListener('focusin', onFocusIn);
     root.removeEventListener('focusout', onFocusOut);
     root.removeEventListener('pointerdown', onDown);
+    document.removeEventListener('keydown', onKeyDown);
+    delete root.dataset.live;
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onCancel);

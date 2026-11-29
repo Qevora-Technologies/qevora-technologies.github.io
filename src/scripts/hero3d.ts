@@ -283,7 +283,7 @@ export function mount(container: HTMLElement): HeroHandle {
   const reduced = reducedPref || isSoftwareRenderer(renderer);
   const animate = !reduced;
   const canvas = renderer.domElement;
-  canvas.style.touchAction = 'pan-y'; // vertical swipes still scroll the page
+  canvas.style.touchAction = 'pan-y pinch-zoom'; // vertical swipes scroll, pinch still zooms
   canvas.style.display = 'block';
   canvas.style.width = canvas.style.height = '100%';
   canvas.setAttribute('role', 'img');

@@ -38,7 +38,7 @@ const filters = [
     </div>
 
     <div data-globe class="globe relative mx-auto mt-6 aspect-square w-full max-w-[560px] select-none">
-      <ul class="contents">
+      <ul class="globe-list absolute inset-0">
         {
           stack.flatMap((group) =>
             group.items.map((item) => (
@@ -47,7 +47,7 @@ const filters = [
                 data-group={group.key}
                 tabindex="0"
                 style={`--brand:#${item.hex}`}
-                class="globe-item absolute top-1/2 left-1/2 flex w-24 cursor-grab flex-col items-center gap-1.5 rounded-xl text-center outline-none focus-visible:ring-2 focus-visible:ring-fg"
+                class="globe-item flex w-24 cursor-grab flex-col items-center gap-1.5 rounded-xl text-center outline-none focus-visible:ring-2 focus-visible:ring-fg"
               >
                 <svg viewBox="0 0 24 24" class="size-8 sm:size-9" fill="currentColor" aria-hidden="true">
                   <path d={item.path ?? CLOUD} />
@@ -64,11 +64,28 @@ const filters = [
 
 <style>
   .globe {
-    touch-action: pan-y; /* vertical swipes still scroll the page */
+    touch-action: pan-y pinch-zoom; /* vertical swipes still scroll, pinch still zooms */
+  }
+  /* Before JS (or without it): a plain wrapped list of logos. */
+  .globe-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: center;
+    gap: 1rem 0.5rem;
   }
   .globe-item {
-    translate: -50% -50%;
     color: var(--color-fg);
+  }
+  /* Mounted: every item sits at the centre and JS moves it onto the sphere. */
+  .globe[data-live] .globe-list {
+    display: block;
+  }
+  .globe[data-live] .globe-item {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
     will-change: transform, opacity;
   }
   .globe-item svg {

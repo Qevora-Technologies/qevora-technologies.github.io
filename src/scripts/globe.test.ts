@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mountGlobe } from './globe';
+import { followTarget, mountGlobe } from './globe';
 
 const GROUPS = { languages: ['Python', 'Dart'], frameworks: ['React', 'Flutter'], tools: ['Docker', 'Git'] };
 
@@ -66,6 +66,35 @@ describe('mountGlobe', () => {
     expect(f.active()).toHaveLength(0);
   });
 
+  it('marks the globe live once mounted (no-JS fallback stays a readable list)', () => {
+    const f = fixture();
+    const off = mountGlobe(f.root);
+    expect(f.root.dataset.live).toBe('true');
+    off();
+    expect(f.root.dataset.live).toBeUndefined();
+  });
+
+  it('pressing an item with the mouse does not leave it popped', () => {
+    const f = fixture();
+    cleanup = mountGlobe(f.root);
+    const item = f.items('tools')[0];
+    item.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', pointerId: 1 }));
+    item.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); // browser focuses the tabindex item
+    f.root.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse', pointerId: 1 }));
+    expect(f.active()).toHaveLength(0);
+  });
+
+  it('keyboard focus after a mouse press still pops', () => {
+    const f = fixture();
+    cleanup = mountGlobe(f.root);
+    const [a, b] = f.items('tools');
+    a.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', pointerId: 1 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse', pointerId: 1 }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    b.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(f.active()).toEqual([b]);
+  });
+
   it('cleanup removes listeners', () => {
     const f = fixture();
     mountGlobe(f.root)();
@@ -73,4 +102,11 @@ describe('mountGlobe', () => {
     expect(f.btn('languages').getAttribute('aria-pressed')).toBe('false');
     expect(f.active()).toHaveLength(0);
   });
+});
+
+describe('followTarget', () => {
+  const rect = { left: 100, top: 100, width: 200, height: 200 };
+  it('is 0 at the centre', () => expect(followTarget(200, 200, rect)).toEqual({ x: 0, y: 0 }));
+  it('reaches ±1 at the edges', () => expect(followTarget(300, 100, rect)).toEqual({ x: 1, y: -1 }));
+  it('clamps far outside the globe', () => expect(followTarget(-2000, 5000, rect)).toEqual({ x: -1, y: 1 }));
 });

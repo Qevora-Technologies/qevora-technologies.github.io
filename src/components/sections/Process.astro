@@ -33,12 +33,12 @@ const steps = [
 
 <script>
   // Desktop: the section holds in place while the line draws and each step lights up in turn.
-  // Phones: no pin — steps simply rise in as they scroll into view.
+  // Phones, landscape phones and short windows: no pin — steps simply rise in as they scroll into view.
   import { gsap, motion, ScrollTrigger, prefersReducedMotion } from '@/lib/motion';
   if (!prefersReducedMotion()) {
     const mm = gsap.matchMedia();
 
-    mm.add('(min-width: 768px)', () => {
+    mm.add('(min-width: 768px) and (min-height: 700px)', () => {
       const steps = gsap.utils.toArray<HTMLElement>('#process [data-step]');
       const tl = gsap.timeline({
         defaults: { ease: 'none' },
@@ -54,7 +54,7 @@ const steps = [
       });
     });
 
-    mm.add('(max-width: 767px)', () => {
+    mm.add('(max-width: 767px), (max-height: 699px)', () => {
       ScrollTrigger.batch('#process [data-step]', {
         start: 'top 88%',
         once: true,
