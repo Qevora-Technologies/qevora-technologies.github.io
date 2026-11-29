@@ -41,7 +41,7 @@ const [posterD, posterM] = await Promise.all([
           <source media="(max-width: 767px)" srcset={posterM.src} type="image/webp" />
           <img
             src={posterD.src}
-            alt="Python, PyTorch, React, Node.js, MongoDB, Docker, Kubernetes and cloud logos around the QevoraTech logo"
+            alt="The QevoraTech logo, made of particles"
             class="size-full object-contain"
             fetchpriority="high"
             decoding="async"
@@ -88,19 +88,18 @@ const [posterD, posterM] = await Promise.all([
       if (poster) exitTrigger((p) => gsap.set(poster, { opacity: 1 - p, scale: 1 - 0.15 * p }));
       return;
     }
-    import('@/scripts/hero3d').then(({ mount }) => {
-      let hero;
-      try {
-        hero = mount(host);
-      } catch {
-        host.remove(); // WebGL failed after all — the still stays
-        return;
-      }
-      host.classList.add('animate-[fade-in_0.9s_ease-out]');
-      poster?.classList.add('opacity-0');
-      // Scroll exit: the scene recedes and fades as the hero leaves the screen.
-      exitTrigger((p) => hero.setProgress(p));
-    });
+    import('@/scripts/hero-particles')
+      .then(({ mount }) => mount(host))
+      .then((hero) => {
+        host.classList.add('animate-[fade-in_0.9s_ease-out]');
+        poster?.classList.add('opacity-0');
+        // Scroll exit: the logo breaks apart into dust as the hero leaves the screen.
+        exitTrigger((p) => hero.setProgress(p));
+      })
+      .catch(() => {
+        host.remove(); // WebGL or the chunk failed — the still stays
+        if (poster) exitTrigger((p) => gsap.set(poster, { opacity: 1 - p, scale: 1 - 0.15 * p }));
+      });
   };
   if (!reduced) {
     'requestIdleCallback' in window ? requestIdleCallback(start, { timeout: 2500 }) : setTimeout(start, 1200);

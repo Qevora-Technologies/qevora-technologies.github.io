@@ -218,3 +218,17 @@ Ship in small commits, each verified against the budget:
 Exact spring constants, easing curves within the shared scale, pin lengths,
 poster gradients, and how to structure the ScrollTrigger setup across
 components — as long as the budget and anti-goals hold.
+
+## Addendum — 2026-11-29 (user decisions after the lab comparison)
+
+- **Hero:** the 3D tech-logo scene is removed (the globe already shows the stack). It is replaced by
+  **particles that assemble the Qevora mark** (three.js `Points`, ~7,000 desktop / ~3,500 phone):
+  dots fly in and settle into the logo, the pointer scatters them (tap on touch), scroll breaks the
+  logo into dust. Same loading rules as before: a pre-rendered still first; the live scene only on
+  idle with a hardware GPU and motion allowed; stops rendering off-screen.
+- **Cursor effect:** not now — the user is choosing one separately.
+- **FAQ:** becomes a **folder the questions float out of** (vanilla port of React Bits' FolderFloat,
+  MIT; matter-js physics lazy-loaded once it opens). Opens when scrolled into view and shows the
+  first answer; clicking a question shows its answer below. Without JS or with reduced motion the
+  FAQ stays the plain question/answer list.
+- Liquid-glass hero option was tried and not chosen.
