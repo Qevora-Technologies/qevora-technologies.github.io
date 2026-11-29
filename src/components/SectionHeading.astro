@@ -12,11 +12,32 @@ const { eyebrow, title, intro, center = false } = Astro.props;
     'mb-14',
     center ? 'mx-auto max-w-2xl text-center' : 'max-w-4xl md:grid md:grid-cols-[minmax(9rem,auto)_1fr] md:gap-x-10',
   ]}
-  data-reveal
 >
-  <p class:list={['font-display text-xl text-muted md:text-2xl', center ? 'mb-3' : 'mb-3 md:mb-0 md:pt-1.5']}>{eyebrow}</p>
+  <p data-reveal class:list={['font-display text-xl text-muted md:text-2xl', center ? 'mb-3' : 'mb-3 md:mb-0 md:pt-1.5']}>{eyebrow}</p>
   <div class="max-w-2xl">
-    <h2 class="font-display text-4xl font-bold tracking-tight sm:text-5xl">{title}</h2>
-    {intro && <p class="mt-4 text-lg text-muted">{intro}</p>}
+    <h2 data-heading-reveal class="font-display text-4xl font-bold tracking-tight sm:text-5xl">{title}</h2>
+    {intro && <p data-reveal class="mt-4 text-lg text-muted">{intro}</p>}
   </div>
 </header>
+
+<script>
+  // Headings rise line by line out of a mask as they enter — same language as the hero title.
+  import { gsap, motion, SplitText, prefersReducedMotion } from '@/lib/motion';
+  if (!prefersReducedMotion()) {
+    document.querySelectorAll<HTMLElement>('[data-heading-reveal]').forEach((h2) => {
+      SplitText.create(h2, {
+        type: 'lines',
+        mask: 'lines',
+        autoSplit: true, // re-split after font load / resize
+        onSplit: (self) =>
+          gsap.from(self.lines, {
+            yPercent: 100,
+            duration: motion.dur.slow,
+            ease: motion.ease.expo,
+            stagger: 0.08,
+            scrollTrigger: { trigger: h2, start: 'top 85%', once: true },
+          }),
+      });
+    });
+  }
+</script>

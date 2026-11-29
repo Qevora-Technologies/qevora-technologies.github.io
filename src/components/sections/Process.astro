@@ -16,12 +16,14 @@ const steps = [
       <span class="process-line absolute top-6 left-6 hidden h-px w-[calc(100%-3rem)] origin-left bg-fg/25 md:block" aria-hidden="true"></span>
       {
         steps.map((s, i) => (
-          <li data-reveal class="relative">
-            <span class="relative grid size-12 place-items-center rounded-full border border-border bg-bg font-mono text-sm font-semibold">
+          <li data-step class="relative">
+            <span data-step-num class="relative grid size-12 place-items-center rounded-full border border-border bg-bg font-mono text-sm font-semibold">
               {String(i + 1).padStart(2, '0')}
             </span>
-            <h3 class="mt-6 font-display text-lg font-semibold">{s.title}</h3>
-            <p class="mt-2 text-muted">{s.text}</p>
+            <div data-step-text>
+              <h3 class="mt-6 font-display text-lg font-semibold">{s.title}</h3>
+              <p class="mt-2 text-muted">{s.text}</p>
+            </div>
           </li>
         ))
       }
@@ -30,12 +32,35 @@ const steps = [
 </section>
 
 <script>
-  import { gsap, prefersReducedMotion } from '@/lib/motion';
+  // Desktop: the section holds in place while the line draws and each step lights up in turn.
+  // Phones: no pin — steps simply rise in as they scroll into view.
+  import { gsap, motion, ScrollTrigger, prefersReducedMotion } from '@/lib/motion';
   if (!prefersReducedMotion()) {
-    gsap.from('.process-line', {
-      scaleX: 0,
-      ease: 'none',
-      scrollTrigger: { trigger: '#process ol', start: 'top 80%', end: 'top 40%', scrub: true },
+    const mm = gsap.matchMedia();
+
+    mm.add('(min-width: 768px)', () => {
+      const steps = gsap.utils.toArray<HTMLElement>('#process [data-step]');
+      const tl = gsap.timeline({
+        defaults: { ease: 'none' },
+        scrollTrigger: { trigger: '#process', start: 'center center', end: '+=150%', pin: true, scrub: 0.6 },
+      });
+      gsap.set('#process [data-step-text]', { opacity: 0.35 });
+      tl.from('.process-line', { scaleX: 0, duration: steps.length });
+      steps.forEach((step, i) => {
+        tl.to(step.querySelector('[data-step-num]'), {
+          backgroundColor: 'var(--color-fg)', color: 'var(--color-bg)', borderColor: 'var(--color-fg)', duration: 0.3,
+        }, i + 0.2);
+        tl.to(step.querySelector('[data-step-text]'), { opacity: 1, duration: 0.3 }, i + 0.2);
+      });
+    });
+
+    mm.add('(max-width: 767px)', () => {
+      ScrollTrigger.batch('#process [data-step]', {
+        start: 'top 88%',
+        once: true,
+        onEnter: (els) =>
+          gsap.from(els, { y: 32, opacity: 0, duration: motion.dur.base, ease: motion.ease.out, stagger: 0.08 }),
+      });
     });
   }
 </script>
