@@ -1,6 +1,7 @@
 ---
 import { Mail, MapPin, MessageCircle } from 'lucide-react';
 import SectionHeading from '@/components/SectionHeading.astro';
+import VideoAccent from '@/components/VideoAccent.astro';
 import { site } from '@/data/site';
 import { services } from '@/data/services';
 
@@ -8,8 +9,9 @@ const web3formsKey = import.meta.env.PUBLIC_WEB3FORMS_KEY ?? '';
 const field = 'w-full rounded-xl border border-border bg-bg px-4 py-3 text-fg placeholder:text-muted/70 focus:border-fg focus:outline-none';
 ---
 
-<section id="contact" class="bg-surface px-4 py-24 sm:px-6 lg:py-32">
-  <div class="mx-auto max-w-6xl">
+<section id="contact" class="relative isolate overflow-hidden bg-surface px-4 py-24 sm:px-6 lg:py-32">
+  <VideoAccent />
+  <div class="relative mx-auto max-w-6xl">
     <SectionHeading
       eyebrow="Contact"
       title="Tell us what you're building"
@@ -75,8 +77,8 @@ const field = 'w-full rounded-xl border border-border bg-bg px-4 py-3 text-fg pl
         <div class="mt-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
           <p id="form-status" class="text-sm text-muted" role="status" aria-live="polite"></p>
           <div class="flex flex-wrap gap-3">
-            <a href={site.projectFormUrl} target="_blank" rel="noopener" class="rounded-full border border-border px-7 py-3 font-medium transition-colors hover:border-fg">Fill project form ↗</a>
-            <button type="submit" class="rounded-full bg-accent px-7 py-3 font-medium text-bg transition-colors hover:bg-accent-hover disabled:opacity-60">Get a free quote</button>
+            <a href={site.projectFormUrl} target="_blank" rel="noopener" data-magnetic class="rounded-full border border-border px-7 py-3 font-medium transition-colors hover:border-fg">Fill project form ↗</a>
+            <button type="submit" data-magnetic class="rounded-full bg-accent px-7 py-3 font-medium text-bg transition-colors hover:bg-accent-hover disabled:opacity-60">Get a free quote</button>
           </div>
         </div>
       </form>

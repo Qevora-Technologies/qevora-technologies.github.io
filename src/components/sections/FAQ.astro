@@ -1,12 +1,18 @@
 ---
+/**
+ * FAQ: a folder the questions float out of (see `src/scripts/folder-faq.ts`). Choosing a
+ * question shows its answer below. Without JS or with reduced motion it stays a plain list.
+ */
 import SectionHeading from '@/components/SectionHeading.astro';
 import { faq } from '@/data/faq';
 ---
 
-<section id="faq" class="px-4 py-24 sm:px-6 lg:py-32">
-  <div class="mx-auto max-w-3xl">
+<section id="faq" data-faq class="px-4 py-24 sm:px-6 lg:py-32">
+  <div class="mx-auto max-w-4xl">
     <SectionHeading eyebrow="FAQ" title="Questions founders ask us" center />
-    <div class="divide-y divide-border border-y border-border" data-reveal>
+
+    <!-- Plain list: no JS, reduced motion, and what search engines read -->
+    <div data-faq-list class="mx-auto max-w-3xl divide-y divide-border border-y border-border" data-reveal>
       {
         faq.map((item) => (
           <details class="group py-5" name="faq">
@@ -21,5 +27,153 @@ import { faq } from '@/data/faq';
         ))
       }
     </div>
+
+    <div data-faq-stage hidden class="text-center">
+      <div class="folder-float" style={`--ff-n:${faq.length}`}>
+        <div class="folder-float__items">
+          {
+            faq.map((item, i) => (
+              <button
+                type="button"
+                class="folder-float__item"
+                tabindex="-1"
+                aria-hidden="true"
+                aria-pressed="false"
+                data-q={item.q}
+                data-a={item.a}
+                style={`--i:${i};--x:0px;--y:0px;--r:0deg`}
+              >
+                {item.q}
+              </button>
+            ))
+          }
+        </div>
+        <div class="folder-float__folder">
+          <span class="folder-float__back" aria-hidden="true"></span>
+          <span class="folder-float__paper" aria-hidden="true"></span>
+          <span class="folder-float__front" aria-hidden="true">
+            <span class="folder-float__label">Questions founders ask</span>
+            <span class="folder-float__sub">{faq.length} answers inside</span>
+          </span>
+          <button type="button" class="folder-float__trigger" aria-expanded="false" aria-label={`Questions founders ask, ${faq.length} answers`}></button>
+        </div>
+      </div>
+
+      <div data-faq-answer class="faq-answer mx-auto mt-10 max-w-2xl rounded-2xl border border-border bg-surface p-7 text-left" aria-live="polite">
+        <p data-q class="font-display text-lg font-semibold"></p>
+        <p data-a class="mt-2 text-muted"></p>
+      </div>
+    </div>
   </div>
 </section>
+
+<style>
+/* Folder FAQ — FolderFloat CSS ported from React Bits (MIT), on site tokens. */
+.folder-float {
+  --ff-w: 220px;
+  --ff-h: 160px;
+  --ff-r: 16px;
+  --ff-tab: 14px;
+  --ff-back: #27272a;
+  --ff-front: #3f3f46;
+  --ff-paper: #fafafa;
+  --ff-item: #ffffff;
+  --ff-item-ink: #18181b;
+  --ff-label: #fafafa;
+  --ff-spread: 340px;
+  --ff-lift: 26px;
+  --ff-angle: 34deg;
+  --ff-rest: 16deg;
+  --ff-open: 520ms;
+  --ff-close: 312ms;
+  --ff-stagger: 45ms;
+  --ff-n: 7;
+  --ff-spring: cubic-bezier(0.34, 1.57, 0.64, 1);
+  --ff-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  position: relative;
+  display: inline-block;
+  width: var(--ff-w);
+  padding-top: var(--ff-tab);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+}
+.folder-float__folder { position: relative; width: var(--ff-w); height: var(--ff-h); }
+.folder-float__back {
+  position: absolute; inset: 0; z-index: 0; border-radius: var(--ff-r); background: var(--ff-back);
+  transform: perspective(600px) rotateX(8deg); transform-origin: 50% 100%;
+}
+.folder-float__back::before {
+  content: ''; position: absolute; top: calc(-1 * var(--ff-tab)); left: 0; width: 42%;
+  height: calc(var(--ff-tab) + var(--ff-r)); border-radius: var(--ff-r) var(--ff-r) 0 0; background: inherit;
+}
+.folder-float__paper {
+  position: absolute; top: 10%; z-index: 1; right: 8%; left: 8%; height: 50%; border-radius: 6px;
+  background: var(--ff-paper); opacity: 0; transform: translateY(10px);
+  transition: transform var(--ff-close) var(--ff-ease-out), opacity var(--ff-close) ease;
+}
+.folder-float__front {
+  position: absolute; right: 0; bottom: 0; left: 0; z-index: 2; display: flex; flex-direction: column;
+  justify-content: flex-end; gap: 6px; height: 76%; padding: 16px 18px; box-sizing: border-box;
+  border-radius: var(--ff-r); background: linear-gradient(180deg, color-mix(in srgb, var(--ff-front) 92%, #fff), var(--ff-front) 60%);
+  color: var(--ff-label); box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.28);
+  transform: perspective(600px) rotateX(calc(-1 * var(--ff-rest))); transform-origin: 50% 100%;
+  transition: transform var(--ff-open) var(--ff-ease-out); text-align: left;
+}
+.folder-float__label { font-size: 15px; font-weight: 600; }
+.folder-float__sub { font-size: 12px; opacity: 0.6; }
+.folder-float__trigger {
+  position: absolute; right: 0; bottom: 0; left: 0; z-index: 3; height: 76%; margin: 0; padding: 0; border: 0;
+  border-radius: var(--ff-r); background: transparent; cursor: pointer;
+}
+.folder-float__trigger:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 3px; }
+.folder-float[data-open] .folder-float__front { transform: perspective(600px) rotateX(calc(-1 * var(--ff-angle))); }
+.folder-float[data-open] .folder-float__paper {
+  opacity: 1; transform: translateY(0); transition: transform var(--ff-open) var(--ff-ease-out), opacity 200ms ease;
+}
+.folder-float__items { position: absolute; top: var(--ff-tab); left: 50%; z-index: 1; width: 0; height: 0; }
+.folder-float__item {
+  position: absolute; top: 0; left: 50%; margin: 0; padding: 0 16px; height: 38px; border: 1px solid var(--color-border);
+  border-radius: 19px; background: var(--ff-item); color: var(--ff-item-ink); font: inherit; white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); cursor: pointer; opacity: 0; transform: translate(-50%, 44px) scale(0.6);
+  pointer-events: none;
+  transition:
+    transform var(--ff-close) var(--ff-ease-out) calc((var(--ff-n) - 1 - var(--i)) * var(--ff-stagger) * 0.5),
+    opacity 160ms ease calc((var(--ff-n) - 1 - var(--i)) * var(--ff-stagger) * 0.5 + var(--ff-close) * 0.45),
+    scale 160ms var(--ff-ease-out), background-color 0.2s ease, color 0.2s ease;
+}
+.folder-float__item[aria-pressed='true'] { background: var(--color-fg); color: var(--color-bg); border-color: var(--color-fg); }
+.folder-float__item:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 3px; }
+.folder-float[data-open] .folder-float__item {
+  opacity: 1; transform: translate(calc(-50% + var(--x)), var(--y)) rotate(var(--r)) scale(1); pointer-events: auto;
+  transition:
+    transform var(--ff-open) var(--ff-spring) calc(var(--i) * var(--ff-stagger)),
+    opacity 160ms ease calc(var(--i) * var(--ff-stagger)),
+    scale 160ms var(--ff-ease-out), background-color 0.2s ease, color 0.2s ease;
+}
+.folder-float[data-live] .folder-float__item { cursor: grab; transition: scale 160ms var(--ff-ease-out), background-color 0.2s ease, color 0.2s ease; }
+.folder-float__item[data-drag] { cursor: grabbing; }
+@media (hover: hover) and (pointer: fine) {
+  .folder-float[data-open] .folder-float__item:hover { scale: 1.05; }
+}
+.folder-float__item[data-pop] { animation: ff-pop 320ms var(--ff-ease-out); }
+@keyframes ff-pop { 30% { scale: 1.1; } 100% { scale: 1; } }
+
+.faq-answer { opacity: 0; translate: 0 12px; transition: opacity 0.4s ease, translate 0.4s cubic-bezier(0.23, 1, 0.32, 1); }
+.faq-answer[data-show] { opacity: 1; translate: 0 0; }
+</style>
+
+<script>
+  import { mountFolderFaq } from '@/scripts/folder-faq';
+  // Set the folder up only when the FAQ is about a screen away — no layout work during page load.
+  const near = new IntersectionObserver(
+    (entries) =>
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        near.unobserve(e.target);
+        mountFolderFaq(e.target as HTMLElement);
+      }),
+    { rootMargin: '100% 0px' },
+  );
+  document.querySelectorAll<HTMLElement>('[data-faq]').forEach((s) => near.observe(s));
+</script>

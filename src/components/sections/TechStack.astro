@@ -1,95 +1,105 @@
 ---
 /**
- * Tech stack as three scrolling rows (left → right), one per category.
- * Black logos + names. Pauses on hover; static wrap for reduced motion.
+ * Tech stack as an interactive globe (see `src/scripts/globe.ts`): every tool on a
+ * sphere, logo with its name below. Hover / tap pops one out in its brand colour;
+ * the filter buttons pop out a whole group. It's still a plain list for screen readers.
  */
 import SectionHeading from '@/components/SectionHeading.astro';
 import { stack } from '@/data/stack';
 const CLOUD = 'M6.5 20A5.5 5.5 0 0 1 5.6 9.07 7 7 0 0 1 18.86 8.6 5.75 5.75 0 0 1 17.75 20Z';
-// Each row gets a slightly different speed so they don't move in lockstep.
-const durations = [38, 52, 60];
+const filters = [
+  { key: 'languages', label: 'Languages' },
+  { key: 'frameworks', label: 'Frameworks' },
+  { key: 'tools', label: 'Tools' },
+];
 ---
 
-<section id="stack" class="py-24 lg:py-32">
-  <div class="mx-auto max-w-6xl px-4 sm:px-6">
+<section id="stack" class="overflow-hidden px-4 py-24 sm:px-6 lg:py-32">
+  <div class="mx-auto max-w-6xl">
     <SectionHeading
       eyebrow="Tech stack"
       title="Proven tools, no experiments on your budget"
       intro="We pick the right tool for your product — from the languages we write to the platforms we deploy on."
     />
-  </div>
 
-  <div class="space-y-10">
-    {
-      stack.map((group, gi) => {
-        // Repeat items so one copy is always wider than the screen, then duplicate for a seamless loop.
-        const copies = Math.max(2, Math.ceil(16 / group.items.length));
-        const run = Array.from({ length: copies }, () => group.items).flat();
-        return (
-          <div data-reveal>
-            <h3 class="mx-auto mb-4 max-w-6xl px-4 font-display text-2xl font-semibold text-black sm:px-6">{group.title}</h3>
-            <div class="marquee group relative overflow-hidden border-y border-border py-5 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
-              <div class="marquee-track flex w-max group-hover:[animation-play-state:paused]" style={`--duration:${durations[gi % durations.length]}s`}>
-                {[0, 1].map((copy) => (
-                  <ul class="flex shrink-0 items-center" aria-hidden={copy === 1 ? 'true' : undefined}>
-                    {run.map((item) => (
-                      <li class="flex shrink-0 items-center gap-3 px-7 text-black">
-                        <svg viewBox="0 0 24 24" class="size-7 shrink-0" fill="currentColor" aria-hidden="true">
-                          <path d={item.path ?? CLOUD} />
-                        </svg>
-                        <span class="text-lg font-semibold whitespace-nowrap">{item.name}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ))}
-              </div>
-            </div>
-          </div>
-        );
-      })
-    }
+    <div class="flex flex-wrap justify-center gap-2" role="group" aria-label="Highlight a group">
+      {
+        filters.map((f) => (
+          <button
+            type="button"
+            data-globe-filter={f.key}
+            aria-pressed="false"
+            class="rounded-full border border-border px-5 py-2 text-sm font-medium text-muted transition-colors hover:border-fg hover:text-fg aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg"
+          >
+            {f.label}
+          </button>
+        ))
+      }
+    </div>
+
+    <div data-globe class="globe relative mx-auto mt-6 aspect-square w-full max-w-[560px] select-none">
+      <ul class="globe-list absolute inset-0">
+        {
+          stack.flatMap((group) =>
+            group.items.map((item) => (
+              <li
+                data-globe-item
+                data-group={group.key}
+                tabindex="0"
+                style={`--brand:#${item.hex}`}
+                class="globe-item flex w-24 cursor-grab flex-col items-center gap-1.5 rounded-xl text-center outline-none focus-visible:ring-2 focus-visible:ring-fg"
+              >
+                <svg viewBox="0 0 24 24" class="size-8 sm:size-9" fill="currentColor" aria-hidden="true">
+                  <path d={item.path ?? CLOUD} />
+                </svg>
+                <span class="text-xs font-semibold whitespace-nowrap sm:text-sm">{item.name}</span>
+              </li>
+            )),
+          )
+        }
+      </ul>
+    </div>
   </div>
 </section>
 
 <style>
-  /* Left → right: start shifted one copy to the left, slide back to 0, loop. */
-  .marquee-track {
-    animation: marquee-ltr var(--duration) linear infinite;
-    will-change: transform;
+  .globe {
+    touch-action: pan-y pinch-zoom; /* vertical swipes still scroll, pinch still zooms */
   }
-  .marquee:not(.in-view) .marquee-track {
-    animation-play-state: paused;
+  /* Before JS (or without it): a plain wrapped list of logos. */
+  .globe-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: center;
+    gap: 1rem 0.5rem;
   }
-  @keyframes marquee-ltr {
-    from {
-      transform: translateX(-50%);
-    }
-    to {
-      transform: translateX(0);
-    }
+  .globe-item {
+    color: var(--color-fg);
   }
-  @media (prefers-reduced-motion: reduce) {
-    .marquee-track {
-      animation: none;
-      width: auto;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-    .marquee-track > ul + ul {
-      display: none;
-    }
-    .marquee-track > ul {
-      flex-wrap: wrap;
-      justify-content: center;
-      row-gap: 1rem;
-    }
+  /* Mounted: every item sits at the centre and JS moves it onto the sphere. */
+  .globe[data-live] .globe-list {
+    display: block;
+  }
+  .globe[data-live] .globe-item {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    will-change: transform, opacity;
+  }
+  .globe-item svg {
+    transition: color 0.3s ease;
+  }
+  .globe-item[data-active='true'] svg {
+    color: var(--brand);
+  }
+  .globe:active .globe-item {
+    cursor: grabbing;
   }
 </style>
 
 <script>
-  // Only animate rows that are on screen.
-  const io = new IntersectionObserver((entries) =>
-    entries.forEach((e) => e.target.classList.toggle('in-view', e.isIntersecting)),
-  );
-  document.querySelectorAll('.marquee').forEach((m) => io.observe(m));
+  import { mountGlobe } from '@/scripts/globe';
+  document.querySelectorAll<HTMLElement>('[data-globe]').forEach((el) => mountGlobe(el));
 </script>

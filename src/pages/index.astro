@@ -10,13 +10,20 @@ import FAQ from '@/components/sections/FAQ.astro';
 import Contact from '@/components/sections/Contact.astro';
 import Footer from '@/components/sections/Footer.astro';
 import { site } from '@/data/site';
+
+// Stills of the particle logo (see scripts/hero-posters.mjs): shown at once, and the only thing
+// shown without a GPU / for reduced motion. Pre-encoded AVIF (≈20 KB on phones) + WebP fallback.
+const poster = { m: '/hero/poster-mobile', d: '/hero/poster-desktop' };
 ---
 
 <Base>
+  <!-- The hero still is the largest thing on first paint: fetch it straight away. -->
+  <link slot="head" rel="preload" as="image" type="image/avif" href={`${poster.m}.avif`} media="(max-width: 767px)" fetchpriority="high" />
+  <link slot="head" rel="preload" as="image" type="image/avif" href={`${poster.d}.avif`} media="(min-width: 768px)" fetchpriority="high" />
   <Navbar />
   <main id="top">
-    <section class="relative overflow-hidden bg-bg px-4 pt-32 text-center sm:pt-40">
-      <p class="hero-sub font-mono text-sm tracking-widest text-muted uppercase">{site.tagline}</p>
+    <section data-hero class="relative overflow-hidden bg-bg px-4 pt-32 text-center sm:pt-40">
+      <p class="hero-sub font-display text-base text-muted sm:text-lg">{site.tagline}</p>
       <h1 class="hero-title mx-auto mt-4 max-w-4xl font-display text-4xl font-bold tracking-tight sm:text-6xl md:text-7xl">
         We build the tech behind your startup
       </h1>
@@ -24,11 +31,22 @@ import { site } from '@/data/site';
         AI, web, mobile, cloud, security and e-commerce — designed, built and secured by one senior team.
       </p>
       <div class="hero-cta mt-8 flex flex-wrap justify-center gap-3">
-        <a href="#contact" class="rounded-full bg-accent px-6 py-3 font-medium text-bg transition-colors hover:bg-accent-hover">Get a quote</a>
+        <a href="#contact" data-magnetic class="rounded-full bg-accent px-6 py-3 font-medium text-bg transition-colors hover:bg-accent-hover">Get a quote</a>
         <a href="#services" class="rounded-full border border-border px-6 py-3 font-medium transition-colors hover:border-fg">Our services</a>
       </div>
-      <div class="hero-scene mx-auto -mt-2 h-[34vh] min-h-[260px] max-w-7xl sm:h-[50vh]">
-        <div id="hero-3d" class="size-full"></div>
+      <div class="hero-scene relative mx-auto -mt-2 h-[34vh] min-h-[260px] max-w-7xl sm:h-[50vh]">
+        <picture id="hero-poster" class="absolute inset-0 transition-opacity duration-700">
+          <source media="(max-width: 767px)" srcset={`${poster.m}.avif`} type="image/avif" />
+          <source media="(max-width: 767px)" srcset={`${poster.m}.webp`} type="image/webp" />
+          <source srcset={`${poster.d}.avif`} type="image/avif" />
+          <img
+            src={`${poster.d}.webp`}
+            alt="The QevoraTech logo, made of particles"
+            class="size-full object-contain"
+            fetchpriority="high"
+          />
+        </picture>
+        <div id="hero-3d" class="relative size-full"></div>
       </div>
     </section>
     <Services />
@@ -43,24 +61,46 @@ import { site } from '@/data/site';
 </Base>
 
 <script>
-  // Load the 3D scene only once the page is interactive, so text and buttons come first.
-  const host = document.getElementById('hero-3d');
-  if (host) {
-    const load = () =>
-      import('@/scripts/hero3d').then(({ mount }) => {
-        mount(host);
-        host.classList.add('animate-[fade-in_0.9s_ease-out]');
-      });
-    'requestIdleCallback' in window ? requestIdleCallback(load, { timeout: 2500 }) : setTimeout(load, 1200);
-  }
-</script>
+  import { gsap, motion, ScrollTrigger, SplitText, prefersReducedMotion } from '@/lib/motion';
+  import { hasHardwareWebGL } from '@/lib/webgl';
+  const reduced = prefersReducedMotion();
 
-<script>
-  import { gsap, SplitText, prefersReducedMotion } from '@/lib/motion';
-  if (!prefersReducedMotion()) {
+  // Intro (≤ 1.6 s): nav → headline → subtitle + buttons. Content is in the HTML from the start.
+  if (!reduced) {
     const split = SplitText.create('.hero-title', { type: 'words,chars', mask: 'words' });
-    const tl = gsap.timeline({ defaults: { ease: 'power4.out' } });
-    tl.from(split.chars, { yPercent: 110, stagger: 0.015, duration: 0.9 })
+    gsap
+      .timeline({ defaults: { ease: 'power4.out' } })
+      .from('[data-intro]', { y: -20, opacity: 0, duration: motion.dur.fast, ease: motion.ease.out })
+      .from(split.chars, { yPercent: 110, stagger: 0.015, duration: 0.9 }, '-=0.2')
       .from('.hero-sub, .hero-cta', { y: 16, opacity: 0, stagger: 0.1, duration: 0.7 }, '-=0.6');
+  }
+
+  // The 3D scene only loads on a real GPU with motion allowed; otherwise the still stays.
+  // It loads once the page is idle, so text and buttons come first, then crossfades in.
+  const host = document.getElementById('hero-3d');
+  const poster = document.getElementById('hero-poster');
+  const exitTrigger = (onProgress: (p: number) => void) =>
+    ScrollTrigger.create({ trigger: '[data-hero]', start: 'top top', end: 'bottom top', scrub: true, onUpdate: (st) => onProgress(st.progress) });
+
+  const start = () => {
+    if (!host || !hasHardwareWebGL()) {
+      if (poster) exitTrigger((p) => gsap.set(poster, { opacity: 1 - p, scale: 1 - 0.15 * p }));
+      return;
+    }
+    import('@/scripts/hero-particles')
+      .then(({ mount }) => mount(host))
+      .then((hero) => {
+        host.classList.add('animate-[fade-in_0.9s_ease-out]');
+        poster?.classList.add('opacity-0');
+        // Scroll exit: the logo breaks apart into dust as the hero leaves the screen.
+        exitTrigger((p) => hero.setProgress(p));
+      })
+      .catch(() => {
+        host.remove(); // WebGL or the chunk failed — the still stays
+        if (poster) exitTrigger((p) => gsap.set(poster, { opacity: 1 - p, scale: 1 - 0.15 * p }));
+      });
+  };
+  if (!reduced) {
+    'requestIdleCallback' in window ? requestIdleCallback(start, { timeout: 2500 }) : setTimeout(start, 1200);
   }
 </script>

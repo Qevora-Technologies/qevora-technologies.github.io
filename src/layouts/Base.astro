@@ -25,13 +25,16 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <slot name="head" />
   </head>
   <body class="min-h-dvh">
     <slot />
     <script>
       import { initSmoothScroll, initReveals } from '@/lib/motion';
+      import { initMagnetic } from '@/scripts/magnetic';
       initSmoothScroll();
       initReveals();
+      initMagnetic();
     </script>
   </body>
 </html>

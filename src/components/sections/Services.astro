@@ -1,13 +1,15 @@
 ---
 import { Brain, Cloud, Code2, PenTool, ShieldCheck, ShoppingCart, Smartphone } from 'lucide-react';
 import SectionHeading from '@/components/SectionHeading.astro';
+import VideoAccent from '@/components/VideoAccent.astro';
 import { services } from '@/data/services';
 
 const icons = { brain: Brain, code: Code2, smartphone: Smartphone, cloud: Cloud, shield: ShieldCheck, pen: PenTool, cart: ShoppingCart };
 ---
 
-<section id="services" class="bg-surface px-4 py-24 sm:px-6 lg:py-32">
-  <div class="mx-auto max-w-6xl">
+<section id="services" class="relative isolate overflow-hidden bg-surface px-4 py-24 sm:px-6 lg:py-32">
+  <VideoAccent />
+  <div class="relative mx-auto max-w-6xl">
     <SectionHeading
       eyebrow="Services"
       title="Everything your startup needs to ship"
@@ -19,7 +21,7 @@ const icons = { brain: Brain, code: Code2, smartphone: Smartphone, cloud: Cloud,
           const Icon = icons[s.icon];
           if (s.wholeTeam) {
             return (
-              <li data-reveal class="group grid gap-8 rounded-2xl border border-border bg-bg p-7 transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-20px_rgb(0_0_0/0.25)] sm:col-span-2 lg:col-span-3 lg:grid-cols-[1fr_1.2fr] lg:items-center lg:p-9">
+              <li data-card class="group grid gap-8 rounded-2xl border border-border bg-bg p-7 transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-20px_rgb(0_0_0/0.25)] sm:col-span-2 lg:col-span-3 lg:grid-cols-[1fr_1.2fr] lg:items-center lg:p-9">
                 <div>
                   <div class="mb-6 flex items-center gap-3">
                     <span class="grid size-12 place-items-center rounded-xl bg-surface text-fg transition-colors group-hover:bg-accent group-hover:text-bg">
@@ -42,7 +44,7 @@ const icons = { brain: Brain, code: Code2, smartphone: Smartphone, cloud: Cloud,
             );
           }
           return (
-            <li data-reveal class="group flex flex-col rounded-2xl border border-border bg-bg p-7 transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-20px_rgb(0_0_0/0.25)]">
+            <li data-card class="group flex flex-col rounded-2xl border border-border bg-bg p-7 transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-20px_rgb(0_0_0/0.25)]">
               <span class="mb-6 grid size-12 place-items-center rounded-xl bg-surface text-fg transition-colors group-hover:bg-accent group-hover:text-bg">
                 <Icon size={22} strokeWidth={1.75} aria-hidden="true" />
               </span>
@@ -63,3 +65,35 @@ const icons = { brain: Brain, code: Code2, smartphone: Smartphone, cloud: Cloud,
     </ul>
   </div>
 </section>
+
+<script>
+  // Cards rise in, one after another; on desktop they tilt slightly towards the pointer.
+  import { gsap, motion, ScrollTrigger, isDesktopPointer, prefersReducedMotion } from '@/lib/motion';
+  if (!prefersReducedMotion()) {
+    gsap.set('[data-card]', { y: 40, scale: 0.97, opacity: 0 });
+    ScrollTrigger.batch('[data-card]', {
+      start: 'top 90%',
+      once: true,
+      onEnter: (els) =>
+        gsap.to(els, { y: 0, scale: 1, opacity: 1, duration: motion.dur.base, ease: motion.ease.out, stagger: 0.07 }),
+    });
+
+    if (isDesktopPointer()) {
+      const MAX_TILT = 4; // degrees
+      document.querySelectorAll<HTMLElement>('[data-card]').forEach((card) => {
+        gsap.set(card, { transformPerspective: 800 });
+        const rx = gsap.quickTo(card, 'rotationX', { duration: motion.dur.fast, ease: motion.ease.out });
+        const ry = gsap.quickTo(card, 'rotationY', { duration: motion.dur.fast, ease: motion.ease.out });
+        card.addEventListener('pointermove', (e) => {
+          const r = card.getBoundingClientRect();
+          ry(((e.clientX - r.left) / r.width - 0.5) * 2 * MAX_TILT);
+          rx(-((e.clientY - r.top) / r.height - 0.5) * 2 * MAX_TILT);
+        });
+        card.addEventListener('pointerleave', () => {
+          rx(0);
+          ry(0);
+        });
+      });
+    }
+  }
+</script>

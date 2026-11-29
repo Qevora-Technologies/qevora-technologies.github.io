@@ -10,17 +10,25 @@ import {
   siTypescript, siWireshark,
 } from 'simple-icons';
 
-export interface StackItem { name: string; path: string | null }
-export interface StackGroup { title: string; items: StackItem[] }
+export interface StackItem { name: string; path: string | null; /** brand colour, no `#` */ hex: string }
+export type StackGroupKey = 'languages' | 'frameworks' | 'tools';
+export interface StackGroup { key: StackGroupKey; title: string; items: StackItem[] }
 
-const i = (name: string, icon: { path: string } | null): StackItem => ({ name, path: icon?.path ?? null });
+// AWS has no simple-icons entry (see above) — falls back to its brand orange.
+const i = (name: string, icon: { path: string; hex: string } | null): StackItem => ({
+  name,
+  path: icon?.path ?? null,
+  hex: icon?.hex ?? 'FF9900',
+});
 
 export const stack: StackGroup[] = [
   {
+    key: 'languages',
     title: 'Languages',
     items: [i('Python', siPython), i('JavaScript', siJavascript), i('TypeScript', siTypescript), i('Dart', siDart)],
   },
   {
+    key: 'frameworks',
     title: 'Frameworks',
     items: [
       i('React', siReact), i('Next.js', siNextdotjs), i('Node.js', siNodedotjs), i('Express', siExpress),
@@ -29,6 +37,7 @@ export const stack: StackGroup[] = [
     ],
   },
   {
+    key: 'tools',
     title: 'Software & tools',
     items: [
       i('AWS', null), i('Docker', siDocker), i('Kubernetes', siKubernetes), i('GitHub Actions', siGithubactions),
