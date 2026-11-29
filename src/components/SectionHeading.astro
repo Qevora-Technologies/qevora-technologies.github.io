@@ -1,10 +1,22 @@
 ---
+/**
+ * Section heading. The label sits beside the title on desktop (normal case, larger,
+ * muted) and stacks above it on phones. `center` keeps everything stacked and centred.
+ */
 interface Props { eyebrow: string; title: string; intro?: string; center?: boolean }
 const { eyebrow, title, intro, center = false } = Astro.props;
 ---
 
-<header class:list={['mb-14 max-w-2xl', center && 'mx-auto text-center']} data-reveal>
-  <p class="mb-3 font-mono text-sm tracking-widest text-muted uppercase">{eyebrow}</p>
-  <h2 class="font-display text-4xl font-bold tracking-tight sm:text-5xl">{title}</h2>
-  {intro && <p class="mt-4 text-lg text-muted">{intro}</p>}
+<header
+  class:list={[
+    'mb-14',
+    center ? 'mx-auto max-w-2xl text-center' : 'max-w-4xl md:grid md:grid-cols-[minmax(9rem,auto)_1fr] md:gap-x-10',
+  ]}
+  data-reveal
+>
+  <p class:list={['font-display text-xl text-muted md:text-2xl', center ? 'mb-3' : 'mb-3 md:mb-0 md:pt-1.5']}>{eyebrow}</p>
+  <div class="max-w-2xl">
+    <h2 class="font-display text-4xl font-bold tracking-tight sm:text-5xl">{title}</h2>
+    {intro && <p class="mt-4 text-lg text-muted">{intro}</p>}
+  </div>
 </header>
