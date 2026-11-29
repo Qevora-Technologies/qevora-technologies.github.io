@@ -13,12 +13,17 @@
  * - Logo paths: `simple-icons` (CC0 path data; trademarks belong to their owners).
  * - Phones / touch: fewer polygons, standard material, lower pixel ratio, no MSAA.
  * - Stops rendering while off-screen; a single static frame for reduced motion.
+ * - Logos dodge the pointer (spring push) and light up in brand colour when hovered;
+ *   on touch, a tap nudges them for a moment.
+ * - Software WebGL (no GPU: SwiftShader / llvmpipe, also what Lighthouse uses) gets a
+ *   single static frame — animating there blocks the main thread for seconds.
  */
 import * as THREE from 'three';
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
 import { HorizontalBlurShader } from 'three/examples/jsm/shaders/HorizontalBlurShader.js';
 import { VerticalBlurShader } from 'three/examples/jsm/shaders/VerticalBlurShader.js';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { repel, stepSpring } from '@/lib/spring';
 import { siDocker, siKubernetes, siMongodb, siNodedotjs, siPython, siPytorch, siReact } from 'simple-icons';
 
 // Generic filled cloud (24×24) — stands in for AWS, whose logo isn't licensed for modification.
@@ -249,9 +254,25 @@ function contactShadows(opts: { scale: number; far: number; blur: number; opacit
 
 // ---------- scene ----------
 
-export function mount(container: HTMLElement) {
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const animate = !reduced;
+const PUSH_RADIUS = 1.6; // how far the pointer reaches (scene units)
+const PUSH_STRENGTH = 0.6;
+const HOVER_RADIUS = 1.2;
+const SPRING_K = 120;
+const SPRING_DAMPING = 14;
+const TAP_HOLD_MS = 600;
+
+/** True when WebGL is running without a GPU (very slow — render one still frame only). */
+function isSoftwareRenderer(renderer: THREE.WebGLRenderer) {
+  const gl = renderer.getContext();
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+}
+
+export type HeroHandle = { destroy(): void; setProgress(p: number): void };
+
+export function mount(container: HTMLElement): HeroHandle {
+  const reducedPref = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ink = getComputedStyle(document.documentElement).getPropertyValue('--color-fg').trim() || '#18181b';
 
   // Renderer — same defaults React Three Fiber used.
@@ -259,7 +280,10 @@ export function mount(container: HTMLElement) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(0x000000, 0);
+  const reduced = reducedPref || isSoftwareRenderer(renderer);
+  const animate = !reduced;
   const canvas = renderer.domElement;
+  canvas.style.touchAction = 'pan-y'; // vertical swipes still scroll the page
   canvas.style.display = 'block';
   canvas.style.width = canvas.style.height = '100%';
   canvas.setAttribute('role', 'img');
@@ -310,6 +334,8 @@ export function mount(container: HTMLElement) {
       brand: new THREE.Color(logo.hex),
       floatSpeed: 1.2 + (i % 3) * 0.3,
       floatOffset: Math.random() * 10000,
+      push: { x: { x: 0, v: 0 }, y: { x: 0, v: 0 } }, // spring offset away from the pointer
+      hover: 0, // eased 0..1 hover glow
     };
   });
 
@@ -349,9 +375,31 @@ export function mount(container: HTMLElement) {
 
   // Pointer, normalised to -1..1 over the canvas (like R3F's `pointer`).
   const pointer = new THREE.Vector2();
-  const onPointerMove = (e: PointerEvent) => {
+  let pointerInside = false; // drives the push/hover; tilt follows the pointer anywhere
+  let tapUntil = 0;
+  const setPointer = (e: PointerEvent) => {
     const r = canvas.getBoundingClientRect();
     pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    return Math.abs(pointer.x) <= 1 && Math.abs(pointer.y) <= 1;
+  };
+  const onPointerMove = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse') return; // touch uses taps (below)
+    pointerInside = setPointer(e);
+  };
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') return;
+    pointerInside = setPointer(e);
+    tapUntil = performance.now() + TAP_HOLD_MS;
+  };
+
+  // Pointer → point on the z = 0 plane, in `root`'s local space (where logos are laid out).
+  const raycaster = new THREE.Raycaster();
+  const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+  const hit = new THREE.Vector3();
+  const pointerLocal = () => {
+    raycaster.setFromCamera(pointer, camera);
+    if (!raycaster.ray.intersectPlane(plane, hit)) return null;
+    return root.worldToLocal(hit);
   };
 
   const clock = new THREE.Clock();
@@ -359,7 +407,34 @@ export function mount(container: HTMLElement) {
 
   const update = (dt: number) => {
     const t = clock.elapsedTime;
+    if (tapUntil && performance.now() > tapUntil) {
+      tapUntil = 0;
+      pointerInside = false;
+    }
+    const p = animate && pointerInside ? pointerLocal() : null;
+    let nearest = -1;
+    let nearestD = HOVER_RADIUS;
     logos.forEach((l, i) => {
+      // Spring each logo away from the pointer, then back home.
+      let tx = 0, ty = 0;
+      if (p) {
+        const dx = l.mesh.position.x - p.x;
+        const dy = l.mesh.position.y - p.y;
+        const d = Math.hypot(dx, dy) || 1e-3;
+        const f = repel(d, PUSH_RADIUS, PUSH_STRENGTH);
+        tx = (dx / d) * f;
+        ty = (dy / d) * f;
+        if (d < nearestD) {
+          nearestD = d;
+          nearest = i;
+        }
+      }
+      const step = Math.min(dt, 1 / 30);
+      l.push.x = stepSpring(l.push.x, tx, SPRING_K, SPRING_DAMPING, step);
+      l.push.y = stepSpring(l.push.y, ty, SPRING_K, SPRING_DAMPING, step);
+    });
+    logos.forEach((l, i) => {
+      l.hover = THREE.MathUtils.damp(l.hover, i === nearest ? 1 : 0, 8, dt);
       if (animate) {
         // drei <Float speed rotationIntensity={0.25} floatIntensity={0.5}>
         const ft = l.floatOffset + t;
@@ -368,9 +443,10 @@ export function mount(container: HTMLElement) {
           (Math.sin((ft / 4) * l.floatSpeed) / 8) * 0.25,
           (Math.sin((ft / 4) * l.floatSpeed) / 20) * 0.25,
         );
-        l.float.position.y = (Math.sin((ft / 4) * l.floatSpeed) / 10) * 0.5;
+        l.float.position.y = (Math.sin((ft / 4) * l.floatSpeed) / 10) * 0.5 + l.push.y.x;
+        l.float.position.x = l.push.x.x;
       }
-      const k = animate ? waveIntensity(t, i) : 1;
+      const k = animate ? Math.max(waveIntensity(t, i), l.hover) : 1;
       l.material.color.copy(BASE_GREY).lerp(l.brand, k);
       l.material.emissive.copy(l.brand).multiplyScalar(k * 0.1);
       l.mesh.scale.setScalar(LAYOUT[i][4] * (1 + k * 0.06));
@@ -412,17 +488,26 @@ export function mount(container: HTMLElement) {
   ro.observe(container);
   const io = new IntersectionObserver(([e]) => (e.isIntersecting ? start() : stop()));
   io.observe(container);
-  if (animate) window.addEventListener('pointermove', onPointerMove, { passive: true });
+  if (animate) {
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    canvas.addEventListener('pointerdown', onPointerDown, { passive: true });
+  }
 
-  render(); // first frame immediately (and the only one for reduced motion)
+  render(); // first frame immediately (and the only one for reduced motion / software GL)
 
-  return () => {
-    stop();
-    ro.disconnect();
-    io.disconnect();
-    window.removeEventListener('pointermove', onPointerMove);
-    env.dispose();
-    renderer.dispose();
-    canvas.remove();
+  return {
+    setProgress() {
+      // filled in by the scroll exit (Task 6)
+    },
+    destroy() {
+      stop();
+      ro.disconnect();
+      io.disconnect();
+      window.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      env.dispose();
+      renderer.dispose();
+      canvas.remove();
+    },
   };
 }

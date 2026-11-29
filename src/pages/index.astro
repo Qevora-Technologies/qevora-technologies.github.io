@@ -48,8 +48,12 @@ import { site } from '@/data/site';
   if (host) {
     const load = () =>
       import('@/scripts/hero3d').then(({ mount }) => {
-        mount(host);
-        host.classList.add('animate-[fade-in_0.9s_ease-out]');
+        try {
+          mount(host);
+          host.classList.add('animate-[fade-in_0.9s_ease-out]');
+        } catch {
+          host.remove(); // no WebGL — the hero still reads fine without the scene
+        }
       });
     'requestIdleCallback' in window ? requestIdleCallback(load, { timeout: 2500 }) : setTimeout(load, 1200);
   }
