@@ -15,7 +15,7 @@ import { site } from '@/data/site';
 <Base>
   <Navbar />
   <main id="top">
-    <section class="relative overflow-hidden bg-bg px-4 pt-32 text-center sm:pt-40">
+    <section data-hero class="relative overflow-hidden bg-bg px-4 pt-32 text-center sm:pt-40">
       <p class="hero-sub font-display text-base text-muted sm:text-lg">{site.tagline}</p>
       <h1 class="hero-title mx-auto mt-4 max-w-4xl font-display text-4xl font-bold tracking-tight sm:text-6xl md:text-7xl">
         We build the tech behind your startup
@@ -43,28 +43,43 @@ import { site } from '@/data/site';
 </Base>
 
 <script>
+  import { gsap, motion, ScrollTrigger, SplitText, prefersReducedMotion } from '@/lib/motion';
+  const reduced = prefersReducedMotion();
+
+  // Intro (≤ 1.6 s): nav → headline → subtitle + buttons. Content is in the HTML from the start.
+  if (!reduced) {
+    const split = SplitText.create('.hero-title', { type: 'words,chars', mask: 'words' });
+    gsap
+      .timeline({ defaults: { ease: 'power4.out' } })
+      .from('[data-intro]', { y: -20, opacity: 0, duration: motion.dur.fast, ease: motion.ease.out })
+      .from(split.chars, { yPercent: 110, stagger: 0.015, duration: 0.9 }, '-=0.2')
+      .from('.hero-sub, .hero-cta', { y: 16, opacity: 0, stagger: 0.1, duration: 0.7 }, '-=0.6');
+  }
+
   // Load the 3D scene only once the page is interactive, so text and buttons come first.
   const host = document.getElementById('hero-3d');
   if (host) {
     const load = () =>
       import('@/scripts/hero3d').then(({ mount }) => {
+        let hero;
         try {
-          mount(host);
+          hero = mount(host);
           host.classList.add('animate-[fade-in_0.9s_ease-out]');
         } catch {
           host.remove(); // no WebGL — the hero still reads fine without the scene
+          return;
+        }
+        // Scroll exit: the scene recedes and fades as the hero leaves the screen.
+        if (!reduced) {
+          ScrollTrigger.create({
+            trigger: '[data-hero]',
+            start: 'top top',
+            end: 'bottom top',
+            scrub: true,
+            onUpdate: (st) => hero.setProgress(st.progress),
+          });
         }
       });
     'requestIdleCallback' in window ? requestIdleCallback(load, { timeout: 2500 }) : setTimeout(load, 1200);
-  }
-</script>
-
-<script>
-  import { gsap, SplitText, prefersReducedMotion } from '@/lib/motion';
-  if (!prefersReducedMotion()) {
-    const split = SplitText.create('.hero-title', { type: 'words,chars', mask: 'words' });
-    const tl = gsap.timeline({ defaults: { ease: 'power4.out' } });
-    tl.from(split.chars, { yPercent: 110, stagger: 0.015, duration: 0.9 })
-      .from('.hero-sub, .hero-cta', { y: 16, opacity: 0, stagger: 0.1, duration: 0.7 }, '-=0.6');
   }
 </script>

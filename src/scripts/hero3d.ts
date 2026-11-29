@@ -402,6 +402,11 @@ export function mount(container: HTMLElement): HeroHandle {
     return root.worldToLocal(hit);
   };
 
+  // Scroll exit: 0 = hero in view, 1 = scrolled past. Camera pulls back, logos spread out,
+  // and the canvas fades (CSS opacity — no transparent materials needed).
+  let exit = 0;
+  const CAMERA_Z = camera.position.z;
+
   const clock = new THREE.Clock();
   let shadowsBaked = false;
 
@@ -444,7 +449,7 @@ export function mount(container: HTMLElement): HeroHandle {
           (Math.sin((ft / 4) * l.floatSpeed) / 20) * 0.25,
         );
         l.float.position.y = (Math.sin((ft / 4) * l.floatSpeed) / 10) * 0.5 + l.push.y.x;
-        l.float.position.x = l.push.x.x;
+        l.float.position.x = l.push.x.x + (LITE ? 0 : l.mesh.position.x * 0.6 * exit);
       }
       const k = animate ? Math.max(waveIntensity(t, i), l.hover) : 1;
       l.material.color.copy(BASE_GREY).lerp(l.brand, k);
@@ -496,8 +501,16 @@ export function mount(container: HTMLElement): HeroHandle {
   render(); // first frame immediately (and the only one for reduced motion / software GL)
 
   return {
-    setProgress() {
-      // filled in by the scroll exit (Task 6)
+    setProgress(p: number) {
+      exit = THREE.MathUtils.clamp(p, 0, 1);
+      canvas.style.opacity = String(1 - exit);
+      if (LITE || !animate) {
+        canvas.style.transform = `scale(${1 - 0.15 * exit})`; // cheap version: no re-render
+        return;
+      }
+      camera.position.z = CAMERA_Z + 4 * exit;
+      camera.lookAt(0, 0, 0);
+      if (!running) render();
     },
     destroy() {
       stop();
