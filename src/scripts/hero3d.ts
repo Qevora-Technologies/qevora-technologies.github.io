@@ -24,6 +24,7 @@ import { HorizontalBlurShader } from 'three/examples/jsm/shaders/HorizontalBlurS
 import { VerticalBlurShader } from 'three/examples/jsm/shaders/VerticalBlurShader.js';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { repel, stepSpring } from '@/lib/spring';
+import { isSoftwareRendererName } from '@/lib/webgl';
 import { siDocker, siKubernetes, siMongodb, siNodedotjs, siPython, siPytorch, siReact } from 'simple-icons';
 
 // Generic filled cloud (24×24) — stands in for AWS, whose logo isn't licensed for modification.
@@ -261,12 +262,11 @@ const SPRING_K = 120;
 const SPRING_DAMPING = 14;
 const TAP_HOLD_MS = 600;
 
-/** True when WebGL is running without a GPU (very slow — render one still frame only). */
+/** Safety net: the loader already skips the scene on software WebGL (`hasHardwareWebGL`). */
 function isSoftwareRenderer(renderer: THREE.WebGLRenderer) {
   const gl = renderer.getContext();
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
-  const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+  return isSoftwareRendererName(String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
 }
 
 export type HeroHandle = { destroy(): void; setProgress(p: number): void };

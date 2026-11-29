@@ -9,7 +9,16 @@ import Team from '@/components/sections/Team.astro';
 import FAQ from '@/components/sections/FAQ.astro';
 import Contact from '@/components/sections/Contact.astro';
 import Footer from '@/components/sections/Footer.astro';
+import { getImage } from 'astro:assets';
 import { site } from '@/data/site';
+import posterDesktop from '@/assets/hero/hero-poster-desktop.png';
+import posterMobile from '@/assets/hero/hero-poster-mobile.png';
+
+// Still of the 3D scene: shown at once, and the only thing shown without a GPU / for reduced motion.
+const [posterD, posterM] = await Promise.all([
+  getImage({ src: posterDesktop, width: 1600, format: 'webp', quality: 72 }),
+  getImage({ src: posterMobile, width: 720, format: 'webp', quality: 72 }),
+]);
 ---
 
 <Base>
@@ -27,8 +36,18 @@ import { site } from '@/data/site';
         <a href="#contact" data-magnetic class="rounded-full bg-accent px-6 py-3 font-medium text-bg transition-colors hover:bg-accent-hover">Get a quote</a>
         <a href="#services" class="rounded-full border border-border px-6 py-3 font-medium transition-colors hover:border-fg">Our services</a>
       </div>
-      <div class="hero-scene mx-auto -mt-2 h-[34vh] min-h-[260px] max-w-7xl sm:h-[50vh]">
-        <div id="hero-3d" class="size-full"></div>
+      <div class="hero-scene relative mx-auto -mt-2 h-[34vh] min-h-[260px] max-w-7xl sm:h-[50vh]">
+        <picture id="hero-poster" class="absolute inset-0 transition-opacity duration-700">
+          <source media="(max-width: 767px)" srcset={posterM.src} type="image/webp" />
+          <img
+            src={posterD.src}
+            alt="Python, PyTorch, React, Node.js, MongoDB, Docker, Kubernetes and cloud logos around the QevoraTech logo"
+            class="size-full object-contain"
+            fetchpriority="high"
+            decoding="async"
+          />
+        </picture>
+        <div id="hero-3d" class="relative size-full"></div>
       </div>
     </section>
     <Services />
@@ -44,6 +63,7 @@ import { site } from '@/data/site';
 
 <script>
   import { gsap, motion, ScrollTrigger, SplitText, prefersReducedMotion } from '@/lib/motion';
+  import { hasHardwareWebGL } from '@/lib/webgl';
   const reduced = prefersReducedMotion();
 
   // Intro (≤ 1.6 s): nav → headline → subtitle + buttons. Content is in the HTML from the start.
@@ -56,30 +76,33 @@ import { site } from '@/data/site';
       .from('.hero-sub, .hero-cta', { y: 16, opacity: 0, stagger: 0.1, duration: 0.7 }, '-=0.6');
   }
 
-  // Load the 3D scene only once the page is interactive, so text and buttons come first.
+  // The 3D scene only loads on a real GPU with motion allowed; otherwise the still stays.
+  // It loads once the page is idle, so text and buttons come first, then crossfades in.
   const host = document.getElementById('hero-3d');
-  if (host) {
-    const load = () =>
-      import('@/scripts/hero3d').then(({ mount }) => {
-        let hero;
-        try {
-          hero = mount(host);
-          host.classList.add('animate-[fade-in_0.9s_ease-out]');
-        } catch {
-          host.remove(); // no WebGL — the hero still reads fine without the scene
-          return;
-        }
-        // Scroll exit: the scene recedes and fades as the hero leaves the screen.
-        if (!reduced) {
-          ScrollTrigger.create({
-            trigger: '[data-hero]',
-            start: 'top top',
-            end: 'bottom top',
-            scrub: true,
-            onUpdate: (st) => hero.setProgress(st.progress),
-          });
-        }
-      });
-    'requestIdleCallback' in window ? requestIdleCallback(load, { timeout: 2500 }) : setTimeout(load, 1200);
+  const poster = document.getElementById('hero-poster');
+  const exitTrigger = (onProgress: (p: number) => void) =>
+    ScrollTrigger.create({ trigger: '[data-hero]', start: 'top top', end: 'bottom top', scrub: true, onUpdate: (st) => onProgress(st.progress) });
+
+  const start = () => {
+    if (!host || !hasHardwareWebGL()) {
+      if (poster) exitTrigger((p) => gsap.set(poster, { opacity: 1 - p, scale: 1 - 0.15 * p }));
+      return;
+    }
+    import('@/scripts/hero3d').then(({ mount }) => {
+      let hero;
+      try {
+        hero = mount(host);
+      } catch {
+        host.remove(); // WebGL failed after all — the still stays
+        return;
+      }
+      host.classList.add('animate-[fade-in_0.9s_ease-out]');
+      poster?.classList.add('opacity-0');
+      // Scroll exit: the scene recedes and fades as the hero leaves the screen.
+      exitTrigger((p) => hero.setProgress(p));
+    });
+  };
+  if (!reduced) {
+    'requestIdleCallback' in window ? requestIdleCallback(start, { timeout: 2500 }) : setTimeout(start, 1200);
   }
 </script>
