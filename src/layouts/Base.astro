@@ -30,8 +30,10 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <slot />
     <script>
       import { initSmoothScroll, initReveals } from '@/lib/motion';
+      import { initMagnetic } from '@/scripts/magnetic';
       initSmoothScroll();
       initReveals();
+      initMagnetic();
     </script>
   </body>
 </html>
